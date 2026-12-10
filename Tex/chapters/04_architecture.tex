@@ -1,0 +1,117 @@
+\chapter{Conceptual Architecture for Decentralized Federated Learning in the Process Industry}\label{arch}
+
+\section{Industrial Motivation for Decentralized Learning}\label{arch:sec:motivation}
+-Data ownership across plants and companies 
+-Industrial confidentiality and intellectual property -Safety relevance of process data 
+-Limitations of central data pooling 
+-Limitations of centralized federated learning 
+-Need for peer-to-peer collaboration 
+
+\section{Learning Architecture Concepts}\label{arch:sec:concepts}
+
+\subsection{Centralized Machine Learning}\label{arch:subsec:cml}
+- All data in one location; accuracy upper bound; unrealistic in practice.
+
+\subsection{Centralized Federated Learning}\label{arch:subsec:cfl}
+- Role of the central aggregation server; central point of coordination and trust.
+
+\subsection{Decentralized Federated Learning}\label{arch:subsec:dfl}
+- Peer-to-peer model exchange;
+- no central aggregation server; 
+- local model ownership;
+- distributed aggregation/consensus; 
+- synchronous and asynchronous approaches.
+
+\subsection{Comparison of Learning Architectures}\label{arch:subsec:comparison}
+- Table: architecture, raw-data location, model aggregation, main limitation.
+
+\section{Requirements for Industrial DFL Systems}\label{arch:sec:requirements}
+
+\subsection{Data Sovereignty and Confidentiality}\label{arch:subsec:sovereignty}
+- Raw measurements remain at the local plant or sensor node 
+- Only model information leaves the local environment
+
+\subsection{Communication and Interoperability}\label{arch:subsec:communication}
+- Peer discovery 
+- Communication between participating nodes 
+- Communication across plant or organizational boundaries 
+- Communication overhead 
+
+\subsection{Cybersecurity and Trust}\label{arch:subsec:security}
+- Trust without a central aggregation authority  
+- Authentication of participating peers 
+- Protection of model updates 
+
+\subsection{Scalability and Maintainability}\label{arch:subsec:scalability}
+- Different data volumes 
+- Different sensor types 
+
+\section{Reference DFL Architecture}\label{arch:sec:reference}
+
+\subsection{System Components}\label{arch:subsec:components}
+
+\subsection{Node Responsibilities}\label{arch:subsec:nodes}
+- Each node should: 
+- Store private local data 
+- Fit its local scaler 
+- Train its local model 
+- Exchange model parameters 
+- Receive peer models 
+- Perform local aggregation 
+- Validate the updated model 
+- Store the resulting model and metrics
+
+\subsection{Peer-to-Peer Topologies}\label{arch:subsec:topologies}
+Explain with effect on communication overhead 
+- Fully connected 
+- Ring 
+- Directed graphs 
+- Cyclic  
+
+\subsection{Communication Schemes}\label{arch:subsec:sync}
+Synchronous vs asynchronous.
+
+\subsection{Model Lifecycle Management}\label{arch:subsec:lifecycle}
+Training, update exchange, aggregation/consensus, validation, and deployment  
+
+\subsection{Security Attacks and Countermeasures}\label{arch:subsec:attacks}
+
+\section{Conceptual Architecture for the Chemical Process Industry}\label{arch:sec:process}
+
+\subsection{Topology and Communication}\label{arch:subsec:proc_topology}
+
+\subsection{Automation and Control Systems}\label{arch:subsec:dcs}
+- DCS/PLC environments; NOA second channel; sensor data acquisition;
+- separation between control functions and ML monitoring.
+
+\subsection{OPC UA and Industrial Data Access}\label{arch:subsec:opcua}
+- Access to sensor diagnostic data 
+- Local extraction of relevant variables 
+
+\subsection{MES and Condition-Monitoring Systems}\label{arch:subsec:mes}
+- Transfer of anomaly indicators 
+- Maintenance decision support 
+- Integration of model results into existing monitoring workflows 
+
+\subsection{NAMUR-Related Concepts}\label{arch:subsec:namur}
+Data-space principles 
+Interoperability 
+Data ownership 
+Vendor-neutral information exchange 
+
+\section{Mapping the Architecture to the pH-Sensor Proof of Concept}\label{arch:sec:mapping}
+
+\section{Architectural Boundaries}\label{arch:sec:boundaries}
+state what the conceptual architecture covers and what the implementation does not cover. 
+Included 
+Local data processing 
+Local model training 
+Peer-to-peer model exchange 
+Synchronous communication 
+Decentralized aggregation 
+Model validation 
+Anomaly detection 
+Outside the implementation scope 
+Differential privacy, Secure aggregation, Homomorphic encryption, Blockchain, Malicious clients, Byzantine-robust aggregation 
+Production deployment 
+Physical multi-site deployment

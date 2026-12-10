@@ -1,0 +1,86 @@
+\documentclass[a4paper, twoside, 11pt]{book}
+
+\input{config/preamble.tex}
+\input{config/symbols.tex}
+\input{config/header_footer.tex}
+
+\addbibresource{bibliography.bib}
+
+
+% Document must be compiled with XeLatex using Biber.
+
+
+\begin{document}
+
+% Insert your data here: ------
+\setDocumentType{Master's thesis} % Master's thesis or Bachelor's thesis (optional)
+\setDocumentIdent{M01} % Please ask your supervisor for an ident number (optional)
+\setThesisTitle{Conceptual Design of a Decentralized Federated Learning Architecture for Production and Mainitenance Prediction in the Process Industry}
+%\setThesisSubTitlel{A subtitle is optional} %(optional)
+\setAuthor{Aditi Shirke}
+\setMtrkln{242923} 
+\setSupervisor{Prof. Dr.-Ing. Sergio Lucia}
+\setCoSupervisor{Joshua Adamek} 
+\setAdvisor{Dr.Maja Diebig Lorenz, Christine Oro Saavedra, Florian Führer} %(optional)
+\setThesisYear{2026} 
+% -----------------------------
+
+\pagestyle{empty} %No headings for the first pages.
+
+\input{config/titlepage}
+  
+\cleardoublepage
+
+\pagenumbering{gobble}
+\pagenumbering{roman}
+
+\newpage
+
+\input{chapters/declaration.tex}
+
+
+\cleardoublepage
+\input{chapters/01_abstract.tex}
+\addcontentsline{toc}{chapter}{Abstract}
+
+\cleardoublepage
+
+\tableofcontents
+\cleardoublepage 
+
+\input{chapters/02_notation.tex}
+\clearpage
+
+%List of Figures
+\listoffigures
+\addcontentsline{toc}{chapter}{List of Figures}
+\clearpage
+
+%List of Tables
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+\cleardoublepage 
+
+\pagenumbering{arabic}
+
+
+\pagestyle{fancy} 
+
+
+\input{chapters/03_introduction.tex}
+\input{chapters/04_architecture.tex}
+\input{chapters/05_data.tex}
+\input{chapters/06_methodology.tex}
+\input{chapters/07_experimental_design.tex}
+\input{chapters/08_results.tex}
+\input{chapters/09_conclusion.tex}
+
+\input{appendices/appendix.tex}
+
+
+\printbibliography[
+heading=bibintoc,
+]
+
+\end{document}
+

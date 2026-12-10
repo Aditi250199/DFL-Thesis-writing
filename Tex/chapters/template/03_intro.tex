@@ -1,0 +1,421 @@
+\chapter{Introduction}\label{intro} 
+This template is meant as an example
+on how to structure a thesis at the Laboratory for Process Automation Systems at the Technische Universität Dortmund.\\
+
+\section{Some \LaTeX{} Examples}\label{intro:sec:Latexexamples}
+
+\subsection{Label and Reference}\label{intro:subsec:Label_Reference}
+Using descriptive labels for chapters, sections, etc. is very helpful for referencing them later in your work.
+In order to simplify finding your labeled elements, especially when your thesis gets longer, using structured labels is strongly recommended. We propose the following nomenclature\footnote{following the \href{https://en.wikibooks.org/wiki/LaTeX/Labels_and_Cross-referencing}{convention}.}:
+%
+\begin{longtable}{lp{0.7\textwidth}}
+\toprule
+\textbf{Type} & \textbf{Label command}\\
+\midrule
+Chapter & \texttt{\textbackslash label\{\textit{labelofchapter}\}}\\
+Section & \texttt{\textbackslash label\{\textit{labelofchapter}:sec:secname\}} \\
+Subsection & \texttt{\textbackslash label\{\textit{labelofchapter}:subsec:subsecname\}} \\
+Figure & \texttt{\textbackslash label\{\textit{labelofchapter}:fig:figname\}} \\
+Table & \texttt{\textbackslash label\{\textit{labelofchapter}:tab:tablename\}} \\
+Equation & \texttt{\textbackslash label\{\textit{labelofchapter}:eq:equationname\}} \\
+Algorithm & \texttt{\textbackslash label\{\textit{labelofchapter}:algo:algoname\}} \\
+Definition & \texttt{\textbackslash label\{\textit{labelofchapter}:def:defname\}} \\
+Theorem & \texttt{\textbackslash label\{\textit{labelofchapter}:thm:thmname\}} \\
+Lemma & \texttt{\textbackslash label\{\textit{labelofchapter}:lem:lemname\}} \\
+Assumption & \texttt{\textbackslash label\{\textit{labelofchapter}:asp:aspname\}} \\
+Corollary & \texttt{\textbackslash label\{\textit{labelofchapter}:cor:corname\}} \\
+Proof & \texttt{\textbackslash label\{\textit{labelofchapter}:prf:prfname\}} \\
+\bottomrule
+\end{longtable}
+%
+To reference labeled elements, we use \texttt{\textbackslash ref} or \texttt{\textbackslash eqref}:
+\begin{lstlisting}[frame=single] 
+In Chapter~\ref{intro} ...
+\end{lstlisting}
+Please note the following aspects:
+\begin{itemize}
+    \item Use the symbol $\sim$ to ensure the label (e.g. Section) and the number are not separated by a linebreak.
+    \item Capitalize labels (e.g. Section 3 or Figure 2).
+    \item Always use \texttt{\textbackslash eqref} for equations which places paranthesis around the number.
+\end{itemize}
+
+
+\subsection{Using the Bibliography}\label{intro:subsec:bibliography}
+
+This is an example of how to use the bibliography and citations. 
+Citation are mostly added to the end of a sentence~\cite{Patel2016, CHRISTOFIDES2013}.
+They are often used when finding from another work are presented and potentially extended or applied in your own work \cite{LUCIA2015205, Mota2012, Negenborn2014}.
+We do not recommend creating bibtex documents manually as this is prone to errors. There are several tools that can aid you in creating these documents from a database of literature entries. 
+The Laboratory of Process Automation Systems recommends using \href{https://www.zotero.org}{Zotero}
+in combination with \href{https://retorque.re/zotero-better-bibtex/}{ Better BibTex}.
+Alternative options are Citavi and Jabref.
+Please check your bibliography before submitting your thesis.
+Notice that our citation format follows the \href{https://libraryguides.vu.edu.au/ieeereferencing/gettingstarted/}{ IEEE standard}.
+
+
+\subsection{Writing Mathematics}\label{intro:subsec:mathematics}
+The Laboratory for Process Automation Systems recommends the notation style from 
+\href{https://www.deeplearningbook.org/contents/notation.html}{ Goodfellow et al.}.
+We have defined all commonly used symbols in the file \texttt{config/symbols.tex}.
+The list of symbols can then be found in \texttt{chapters/notation.tex}.
+Please extend the list of all symbols in the thesis as needed and delete those that are not used. 
+We recommend adding new commands for commonly used symbols to have a consistent notation. 
+%
+In the following we present some common notation from our field of research.
+
+\subsubsection{State-space system}\label{intro:subsubsec:state_space}
+%
+We investigate a dynamic system represented in state-space form:
+\begin{subequations}
+	\begin{align}
+	\label{intro:eq:LTI_statespace_eq1} % label refers to subequation one and returns number and letter.
+	\vx_{k+1} &= \mA \vx_k + \mB \vu_k = f(\vx_k,\vu_k),\\
+	\label{intro:eq:LTI_statespace_eq2}
+	\vy_k &= \mC \vx_k + \mD \vu_k = h(\vx_k,\vu_k),
+	\end{align}
+\label{intro:eq:LTI_statespace} % this label can be used to refer to both subequations. 
+% It will return only the number, not the letters.
+\end{subequations}
+with $\vx \in \sR^{n_{x}}$ (states), $\vu\in \sR^{n_{u}}$ (inputs), $\vy\in \sR^{n_{y}}$ (measurements) and system matrices $\mA \in \sR^{n_x\times n_x}$, $\mB \in \sR^{n_x\times n_u}$, $\mC \in \sR^{n_y\times n_x}$ and $\mD \in \sR^{n_u\times n_y}$.
+
+\subsubsection{Model predictive control}\label{intro:subsubsec:MPC}
+We define the model predictive control (MPC) problem with prediction horizon $N$:
+\begin{equation}\label{intro:eq:MPC_problem}
+\begin{gathered}
+\minimize{\vsx{t:t+N},\vsu{t:t+N-1}}\quad  \sum_{k=t}^{t+N-1}l(\vx_k,\vu_k)+m(\vx_{t+N})
+\\
+\begin{aligned}
+    \text{subject to:}\quad & \vx_{k+1} = f(\vx_k, \vu_k)\quad &\forall k\in \{t,\dots,t+N-1\},\\
+    & g_k(\vx_k,\vu_k) \leq 0\quad &\forall k\in \{t,\dots,t+N-1\},\\
+    & g_N(\vx_{k+N}) \leq 0,&\\
+    & \vx_t = \vx_t^{\text{init}}.&
+\end{aligned}   
+\end{gathered}
+\end{equation}
+The problem is solved at each time-step $t$ for a measured (or estimated) initial state $\vx_t^{\text{init}}$ and returns the optimal sequences $\vsx{t:t+N}^*$ and $\vsu{t:t+N-1}^*$.
+For the closed-loop control application, the first element of the sequence of inputs, 
+$\vu_t^*$, is applied to the true system.
+
+
+\subsection{Including figures}\label{intro:subsec:figures}
+In this subsection we will show how to add figures to your Latex documents. Figures should be, just like tables, imported in a floating environment called \emph{figure}: 
+\begin{lstlisting}[frame=single]
+\begin{figure}
+...
+\end{figure}
+\end{lstlisting}
+Note that this floating environment is not the figure itself but only it's container,
+which also holds e.g. the caption and the label. 
+Latex will try to place all floats (also e.g. tables) at the most suitable location. 
+It is possible to force Latex to put floating objects in specific locations 
+but we suggest doing so only after everything else is fixed (no more content is created). 
+Otherwise your fix (hard-coded) will quickly become a bug. \\
+%
+We also want to talk about figure formats for a second. 
+If possible, all figures should be vector graphics, especially if the figure shows plotted data.
+A versatile file format for vector graphics that Latex can work with is pdf.
+You can export plots in this format easily from Matplotlib. 
+If you are working with Matplotlib you can also export figures in the \textbf{pgf-format}
+which produces Latex code and will create a figure after compilation.
+%
+In Figure~\ref{intro:fig:01_data} we display an example plot. 
+\begin{figure}
+    \centering
+    \includegraphics[width=1\textwidth]{Figures/01_data.pdf}
+    \caption[Short caption for list of figures]{Plot from python/pyplot exported as pdf file.}
+    \label{intro:fig:01_data}
+    %
+	\resizebox{\textwidth}{!}{\input{Figures/01_data.pgf}}
+	\caption[Short caption for list of figures]{Plot from python/pyplot exported as tex file (pgf) and compiled with latex. Notice the same font is used in the figure and the caption.}
+    \label{intro:fig:01_data_tikz}
+\end{figure}
+%
+If you are working with Matplotlib you can also export figures in the \textbf{pgf-format}
+which produces Latex code and will create a figure after compilation.
+Importantly, the plot (axis, labels, legends) can be modified in post-processing directly from within Latex.
+Regardless of which export format you choose, we recommend to create the figures already in 
+Matplotlib at the same size that is used later in Latex.
+In this document the textwidth is \printinunitsof{in}\prntlen{\textwidth}.
+
+
+
+If you want to use subfigures, you can use the \emph{subfigure} environment inside the figure environment.\\
+\newpage
+\begin{lstlisting}[frame=single]
+\begin{figure}
+	\begin{subfigure}
+		...
+	\end{subfigure}
+	\begin{subfigure}
+		...
+	\end{subfigure}
+	...
+\end{figure}
+\end{lstlisting}
+Inside the subfigure as well as the figure environment, you can specify captions and labels to reference either the whole figure (e.g. Figure~\ref{intro:fig:PAS_Logos}) or just one subfigure (e.g. Figure~\ref{intro:subfig:PAS_BW_Inv}).
+\begin{figure}
+	\centering
+	\begin{subfigure}{{0.3\textwidth}} %the number before textwidth specifies the size of the subfuígure, so the sum off all these over all subfigures, that should be in one line needs to be less than one
+		\centering
+		\includegraphics[width=1\textwidth]{Figures/Intro_03_1_Short Logo BW Inverse.pdf}
+		\caption{PAS BW Inverse.}
+		\label{intro:subfig:PAS_BW_Inv}
+	\end{subfigure}
+	%\hfill adds some spacing between the figures
+	\begin{subfigure}{{0.3\textwidth}}
+		\centering
+		\includegraphics[width=1\textwidth]{Figures/Intro_03_2_Short Logo Color Inverse.pdf}
+		\caption{PAS Color Inverse.}
+		\label{intro:subfig:PAS_Color_Inv}
+	\end{subfigure} 
+	\\
+	\begin{subfigure}{{0.3\textwidth}}
+		\centering
+		\includegraphics[width=1\textwidth]{Figures/Intro_03_3_Short Logo Color No Text.pdf}
+		\caption{PAS Color without text.}
+		\label{intro:subfig:PAS_Color_No_text}
+	\end{subfigure}
+	%\hfill
+	\begin{subfigure}{{0.3\textwidth}}
+		\centering
+		\includegraphics[width=1\textwidth]{Figures/Intro_03_4_Short Logo Color.pdf}
+		\caption{PAS Color.}
+		\label{intro:subfig:PAS_Color}
+	\end{subfigure}
+	\caption{Different variants of the PAS Logo.}
+	\label{intro:fig:PAS_Logos}
+\end{figure}
+\subsection{Including tables}\label{intro:subsec:tables}
+
+As for figures, we typically place tables in the \emph{floating} table environment:
+\begin{lstlisting}[frame=single]
+\begin{table}
+    ...
+\end{table}
+\end{lstlisting}
+Within this environment, we first place our caption and the label:
+\begin{lstlisting}[frame=single]
+\caption{This caption here describes the table very well.}\label{intro:tab:tab_example}
+\end{lstlisting}
+Now we can start constructing the table itself (still within the table environment)
+\begin{lstlisting}[frame=single]
+\centering % ensure that the table is centered
+\begin{tabular}{c c c c}
+    ...
+\end{tabular}
+\end{lstlisting}
+The \lstinline|{c c c c}| means that our table contains four centered columns that are separated without vertical lines.
+Using \lstinline|{l c r }| would mean we get three columns where the first one is left-aligned and the third column is right-aligned.
+We want the tables to look as lean as possible and hence try to avoid vertical lines, e.g. Table~\ref{intro:tab:tab_example}.
+For further details on how the table was generated, please take a look at the source code.
+
+A good guide for the lean design of tables is given \href{https://nhigham.com/2019/11/19/better-latex-tables-with-booktabs/}{ here}.
+For further details on constructing tables please consider this \href{https://de.overleaf.com/learn/latex/Tables}{ guide}.
+Within Table~\ref{intro:tab:tab_example}, the package \href{http://mirrors.ibiblio.org/CTAN/macros/latex/contrib/siunitx/siunitx.pdf}{ siunitx} is used which is helpful for the formatting of arbitrary units.\\
+Note that alternative table environments exists that must be used for special cases, for example the \texttt{longtable} for tables spanning multiple pages. 
+Notice that you can also export tables directly from Python by using \href{https://pandas.pydata.org/docs/reference/api/pandas.io.formats.style.Styler.to_latex.html#pandas.io.formats.style.Styler.to_latex}{Pandas}. 
+An example is shown in Table~\ref{table:5} for which the code can be found in the accompanying script.
+
+\begin{table}
+\caption{This caption here describes the table very well.}\label{intro:tab:tab_example}
+    \begin{center}
+       \begin{tabular}{c c c c}
+            \toprule
+            \multirow{2}{*}{\textbf{Headline 1}} & \multicolumn{2}{c}{\textbf{Headline 2}}  & \multirow{2}{*}{\textbf{Headline 3}}\\\cmidrule{2-3}
+            & Part a & Part b &  \\
+            \midrule
+            MPC & \SI{40.0}{\kilo\gram} & \SI{1.2}{\mega\newton} & Yes \\
+            rulez & \SI{23.4}{\kilo\gram}  & \SI{0.4}{\mega\newton} & No \\
+            \bottomrule
+       \end{tabular} 
+    \end{center}
+\end{table}
+
+\input{Figures/latex_table}
+
+\subsection{Including algorithms}\label{intro:subsec:algorithms}
+
+Algorithms should be used if your presented approach consists of successive steps to highlight the relationship between the various bits.
+This might facilitate implementing your approach for fellow researchers and also often helps yourself to conclude your approach.
+The algorithm should contain as few steps as possible, but as many as necessary.
+Within the algorithm you should reference equations, tables and other material that is important for following each step.
+
+The algorithm environment is created via\\
+\begin{lstlisting}[frame=single]
+\begin{algorithm}
+    ...
+\end{algorithm}
+\end{lstlisting}
+Similar as for the table environment, we first define the caption including the label within the environment
+\begin{lstlisting}[frame=single]
+\caption{Count from zero to an arbitrary positive natural number.}
+\label{intro:algo:example_algo}
+\end{lstlisting}
+Now we can start to include the algorithm itself (within the algorithm environment) via:
+\begin{lstlisting}[frame=single]
+\begin{algorithmic
+	\REQUIRE $k = 0$, $k_{\max} \in \sN^+$ 
+	\STATE $k \leftarrow k+1$
+	\IF {$k < k_{\max}$}
+	\STATE $k \leftarrow k+1$
+	\ELSE
+	\STATE Terminate
+	\ENDIF
+\end{algorithmic}
+\end{lstlisting}
+The presented example results in Algorithm~\ref{intro:algo:example_algo} which describes the simple case of counting to a number $k_{\max} \in \sN^+$, where $\sN^+$ is the set of positive natural numbers.
+
+\begin{algorithm}
+	\caption{Count from zero to an arbitrary positive natural number.}
+	\label{intro:algo:example_algo}
+	\begin{algorithmic}
+		\REQUIRE $k = 0$, $k_{\max} \in \sN^+$ 
+		\STATE $k \leftarrow k+1$
+		\IF {$k < k_{\max}$}
+		\STATE $k \leftarrow k+1$
+		\ELSE
+		\STATE Terminate
+		\ENDIF
+	\end{algorithmic}
+\end{algorithm}
+
+\subsection{Theorem environment and proofs}\label{intro:subsec:theorems_and_proofs}
+
+The theoretical background of your work and your contributions must be structured properly.
+First we use definitions to clearly state which mathematical constructs we are using via:
+\begin{lstlisting}[frame=single]
+\begin{definition}\label{intro:def:toast}
+    ...
+\end{definition}
+\end{lstlisting}
+For example:
+\begin{definition}\label{intro:def:toast}
+    A buttered toast is a slice of toasted white bread where butter has been spread on one side.
+\end{definition}
+The definitions are the mathematical building blocks for the theoretical results of the work, e.g. lemmas.
+Lemmas often only present minor results and can be seen as stepping stones in order to prove the main results of a work that are usually given in the theorem.
+Lemmas are constructed via:
+\begin{lstlisting}[frame=single]
+\begin{lemma}\label{intro:lem:example_lem}
+    ...
+\end{lemma}
+\end{lstlisting}
+and can look like this:
+\begin{lemma}\label{intro:lem:example_lem}
+    A buttered toast always lands on the side on which butter has been spread.
+\end{lemma}
+By the way, it is also possible to give a specific name to each of the environments (definitions, lemmas, etc.) via
+\begin{lstlisting}[frame=single]
+\begin{lemma}[Lemma with a funky name]
+    ...
+\end{lemma}
+\end{lstlisting}
+which might result in
+\begin{lemma}[Cats and landing]\label{intro:lem:cats}
+    Cats always land on their feet.
+\end{lemma}
+If there are certain assumptions needed, for your theorem to hold, then you can state them via:
+\begin{lstlisting}[frame=single]
+\begin{assumption}\label{intro:asp:example_asp}
+    ...
+\end{assumption}
+\end{lstlisting}
+leading for example to
+\begin{assumption}\label{intro:asp:nice_cat}
+The cat is tame enough to tie a slice of toast on her back.
+\end{assumption}
+Now we can use our lemmas and assumptions to define Theorem~\ref{intro:thm:example_theorem} using
+\begin{lstlisting}[frame=single]
+\begin{theorem}\label{intro:thm:example_theorem}
+    ...
+\end{theorem}
+\end{lstlisting}
+to obtain
+\begin{theorem}\label{intro:thm:example_theorem}
+    By strapping buttered toast to the back of a cat of the type described in Assumption~\ref{intro:asp:nice_cat}, such that the cat's feet and the buttered side of the toast cannot touch the ground simultaneously and launching the resulting construct towards the floor, a source of infinite energy is created.
+\end{theorem}
+
+For results that are heavily based on theorems, one can use corollaries via:
+\begin{lstlisting}[frame=single]
+\begin{corollary}\label{intro:cor:example_cor}
+    ...
+\end{corollary}
+\end{lstlisting}
+Corollary~\ref{intro:cor:example_cor} follows from the presented theorem.
+\begin{corollary}\label{intro:cor:example_cor}
+    Since Theorem~\ref{intro:thm:example_theorem} provides a way to construct a source of infinite energy, the climate crisis is a problem of the past.
+\end{corollary}
+If a theorem, corollary or lemma might offer an alternative usage or imply something that can not directly be seen, one can point towards this using a remark via
+\begin{lstlisting}[frame=single]
+\begin{remark}\label{intro:rem:example_remark}
+    ...
+\end{remark}
+\end{lstlisting}
+which could for example look like this Remark~\ref{intro:rem:example_remark}
+\begin{remark}\label{intro:rem:example_remark}
+    You can also use the cat-toast construct to power your electric car.
+\end{remark}
+
+In order to convert our claims to proper theorems, corollaries and lemmas, we need to provide a proof.
+Therefore, we use the proof environment, e.g.:
+\begin{lstlisting}[frame=single]
+\begin{proof}\label{intro:prf:example_proof}
+    ...
+\end{proof}
+\end{lstlisting}
+which looks like this
+\begin{proof}\label{intro:prf:example_proof}
+    Because buttered toast is strapped to the back of the cat such that the cat cannot land on its feet at the same time as the buttered side of the toast hits the floor, the cat-toast will spin in the air eternally creating infinite energy.
+\end{proof}
+The proof is visualized in the this \href{https://www.youtube.com/watch?v=Z8yW5cyXXRc}{ video.}
+
+\section{Structuring your thesis}
+When structuring your thesis always keep the \textbf{story line} in mind.
+This story line should be clearly recognizable from the chapters, sections and subsections that you introduce to present your work.
+A typical structure is shown below. 
+Please note that  it is recommended to have \textbf{more expressive chapter names}.\\\\
+%
+\textbf{Introduction}
+\begin{itemize}
+    \item \textbf{Context and motivation.} Why is this research project important. What challenges exist in this domain?
+    \item \textbf{State-of-the-art.} Which methods have been used in this or related fields. Which challenge persists?
+    \item \textbf{Objectives, scope, contribution}. What are you contributing to solve these problems? 
+    \item \textbf{Structure}. How is the thesis structured?
+\end{itemize}
+%
+\textbf{Theory}\\
+A more expressive name for this section (e.g. Multi-stage robust MPC) is recommended. 
+Introduce in this section the theoretical background on which your contribution is based.\\\\
+%
+\textbf{Methods}\\
+A more expressive name for this section is recommended. 
+Present here your own contributions. This is where you should present your theorems, lemmas and algorithmic descriptions. \\\\
+%
+\textbf{Results}\\
+Present here results that you have obtained with your method applied to an exemplary problem.
+Show figures, tables and other material and analyze the performance. 
+Have you solved the original problem? How does you approach compare to alternative methods (from the introduction).\\\\
+%
+\textbf{Conclusion}\\
+Summarize your results and discuss. Give an outlook (further research directions and applications).\\\\
+
+Your thesis can have multiple theoretical or methodical chapters if it makes sense for the presentation of your work. 
+Example: You are writing about a novel machine-learning based MPC approach. 
+You may have a chapter called \emph{Model predictive control} and a chapter \emph{Deep-Learning} that cover theoretical background
+to present your novel method in another chapter.
+
+\section{Common mistakes and some hints}
+Below is a list of common mistakes in final theses.
+\begin{itemize}
+    \item \textbf{Equations are part of a sentence}. Use commas and dots in equations, if necessary. See for example \eqref{intro:eq:LTI_statespace}.
+    \item \textbf{Check your bibliography}. Is it consistent? Is there useless information? Are special characters compiled correctly?
+    \item \textbf{Purpose and readability of graphics}. Check if your graphics have purpose, are referred to in the text and are readable. Especially the font size of axis labels, title and legend should be large enough. Zoom into the figure and check if it is pixelated.
+    \item \textbf{Avoid highly nested structure}. Try to avoid \texttt{\textbackslash subsubsection} and below. On each section level you should have at least two elements.
+    \item \textbf{Avoid lists}. Ironically, we recommend to avoid lists as much as possible. Try to write your thesis in a continuous text, structured by chapters, sections etc.
+\end{itemize}
+%
+Some hints.
+\begin{itemize}
+    \item \textbf{Comment-out chapters for fast compilation}. As your thesis is growing, compilation times are also increasing. To minimize this effect, you can comment-out chapters that you have already completed or are currently not working on. 
+    \item \textbf{Use Git}. Git is primarily thought of as a tool for source-control in software development. It is, however, also very useful for tracking changes of your thesis. Commiting can be thought of as a \emph{quicksave} and should be done as often as possible. This will avoid countless safety-copies and the resulting confusion.
+\end{itemize}
