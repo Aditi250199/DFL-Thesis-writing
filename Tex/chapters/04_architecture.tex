@@ -1,117 +1,266 @@
 \chapter{Conceptual Architecture for Decentralized Federated Learning in the Process Industry}\label{arch}
 
+This chapter develops the conceptual architecture of this thesis. It first explains why the process industry calls for decentralized learning and compares the underlying learning architectures. From this comparison and the industrial boundary conditions, requirements are derived that lead to a reference architecture, which is then placed into the automation landscape of a chemical plant. The chapter closes by mapping the architecture to the proof of concept and by stating its boundaries.
+
 \section{Industrial Motivation for Decentralized Learning}\label{arch:sec:motivation}
--Data ownership across plants and companies 
--Industrial confidentiality and intellectual property -Safety relevance of process data 
--Limitations of central data pooling 
--Limitations of centralized federated learning 
--Need for peer-to-peer collaboration 
+
+Data-driven methods are increasingly used in the process industry to raise production efficiency, to make better use of assets, and to plan maintenance predictively. Models for these tasks benefit from large and varied data sets, which typically means data from several plants, sites, and companies. Such data are, however, highly sensitive, because they touch on intellectual property, safety, regulatory obligations, and competitive interests. When several plants or companies want to learn from each other, the question of who may access, use, and share these data therefore arises before any algorithmic question.
+
+Pooling the raw data of all participants in one central location would give a learning algorithm the broadest possible basis, but it is difficult to realize, since each operator would have to give up control over its data to a shared repository. Federated learning (FL) removes the need to transfer raw data, because only model parameters leave a site~\cite{mcmahan2017communication}. In its centralized form, however, a central server still coordinates the training and receives every model update. This server is a single point of failure, a possible communication bottleneck, and an entity that all participants have to trust~\cite{martinezbeltran2023decentralized, yuan2024decentralized}. Across competing companies, no participant is a natural operator of such a server.
+
+Decentralized peer-to-peer collaboration addresses this gap. Each participant keeps its data, trains its own model, and exchanges model information directly with other participants, so that no party holds a privileged position in the federation~\cite{martinezbeltran2023decentralized}.
 
 \section{Learning Architecture Concepts}\label{arch:sec:concepts}
 
+The architectures discussed in this work differ in where the raw data reside and where models are combined. Throughout this section, $N$ participants are considered, and participant $i$ holds a local data set with $n_i$ samples.
+
 \subsection{Centralized Machine Learning}\label{arch:subsec:cml}
-- All data in one location; accuracy upper bound; unrealistic in practice.
+
+In centralized machine learning, the data of all participants are collected in one location and a single model is trained on the combined data set. Because the learning algorithm sees all data at once, this setting is commonly regarded as an upper reference for the achievable model quality. It is not necessarily the best choice for every participant, as a single model may not fit sites with strongly differing operating conditions as well as separate models adapted to each site~\cite{yuan2024decentralized}. For the cross-company setting considered here, centralized learning serves as a theoretical reference rather than a realistic option.
 
 \subsection{Centralized Federated Learning}\label{arch:subsec:cfl}
-- Role of the central aggregation server; central point of coordination and trust.
+
+In centralized federated learning (CFL), each participant trains a model on its local data and sends the resulting parameters to a central server. The server aggregates them into a global model and returns it to the participants, which continue training from this model in the next communication round. In federated averaging (FedAvg), the global parameters $\vtheta$ are obtained from the local parameters $\vtheta_i$ by the weighted average
+\begin{equation}\label{arch:eq:fedavg}
+	\vtheta = \sum_{i=1}^{N} \frac{n_i}{n} \vtheta_i, \qquad n = \sum_{i=1}^{N} n_i,
+\end{equation}
+so that participants with more data have a larger influence on the global model~\cite{mcmahan2017communication}.
+
+The raw data remain local, but coordination and trust remain centralized. The server decides which participants take part, how their updates are combined, and which model is distributed. It sees every individual update and constitutes a single point of failure~\cite{martinezbeltran2023decentralized}.
 
 \subsection{Decentralized Federated Learning}\label{arch:subsec:dfl}
-- Peer-to-peer model exchange;
-- no central aggregation server; 
-- local model ownership;
-- distributed aggregation/consensus; 
-- synchronous and asynchronous approaches.
+
+In decentralized federated learning (DFL), no central server is needed. The participants form a network of peers, in which each peer sends its model parameters to its neighbors and aggregates the received parameters itself~\cite{martinezbeltran2023decentralized, yuan2024decentralized}. Every participant thereby keeps ownership of its local model and decides how much weight it gives to the models of others. With $\gN_i$ denoting the set of neighbors of peer $i$ including the peer itself, one round of consensus-based aggregation can be written as
+\begin{equation}\label{arch:eq:consensus}
+	\vtheta_i^{(k+1)} = \sum_{j \in \gN_i} \emW_{i,j} \, \vtheta_j^{(k+\frac{1}{2})}, \qquad \sum_{j \in \gN_i} \emW_{i,j} = 1,
+\end{equation}
+where $\vtheta_j^{(k+\frac{1}{2})}$ are the parameters of peer $j$ after local training in round $k$ and $\mW$ is the mixing matrix that defines the weight given to each neighbor. Repeating local training and aggregation lets information spread through the network, so that the local models can approach each other without any node holding a global view~\cite{lian2017can, jiang2017collaborative}.
+
+Between the fully decentralized and the centralized form, semi-decentralized architectures retain an aggregator, but this role rotates among the participants~\cite{martinezbeltran2023decentralized}. Centralized and decentralized aggregation can also be combined in hybrid arrangements, in which the participants are divided into groups, each group aggregates its models internally, and representatives of the groups exchange the group models among each other~\cite{yuan2024decentralized}. The architecture proposed in Section~\ref{arch:subsec:proc_topology} builds on this idea.
 
 \subsection{Comparison of Learning Architectures}\label{arch:subsec:comparison}
-- Table: architecture, raw-data location, model aggregation, main limitation.
+
+Table~\ref{arch:tab:comparison} summarizes the differences. Moving from centralized learning to CFL keeps the raw data at their origin, and moving from CFL to DFL additionally removes the central coordinator~\cite{martinezbeltran2023decentralized}. The price of the second step is that coordination tasks previously handled by the server, such as agreeing on a model structure, scheduling rounds, and detecting faulty updates, have to be solved by the peers themselves.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Comparison of centralized, centralized federated, and decentralized federated learning for $N$ participants.}\label{arch:tab:comparison}
+	\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+		\toprule
+		Criterion & Centralized machine learning & Centralized federated learning & Decentralized federated learning \\
+		\midrule
+		Raw data location & Central repository & Local nodes & Local nodes \\
+		Model aggregation & Not required & Central server & Peer-to-peer \\
+		Trust required in & Data collector & Server operator & Neighboring peers \\
+		Single point of failure & Central repository & Central server & None \\
+		Model transfers per round & None, raw data are transferred & $2N$ & Depends on the topology, up to $N(N-1)$ \\
+		Resulting model & One pooled model & One global model & One local model per peer \\
+		Scalability limit & Central storage and computation & Load on the server & Links per peer and coordination \\
+		Main limitation & Raw data have to be pooled & Central coordination and trust & Communication and coordination complexity \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
 
 \section{Requirements for Industrial DFL Systems}\label{arch:sec:requirements}
 
+An industrial DFL system has to satisfy requirements that go beyond the learning algorithm. The following subsections address them in turn, beginning with the protection of the data, on which the willingness of companies to participate depends.
+
 \subsection{Data Sovereignty and Confidentiality}\label{arch:subsec:sovereignty}
-- Raw measurements remain at the local plant or sensor node 
-- Only model information leaves the local environment
+
+The first requirement is that raw measurements remain within the local plant, and that all processing of these data, in particular data cleaning, scaling, training, and threshold calibration, is carried out locally. Only model information leaves the local environment. Each participant should be able to decide with whom this information is shared and to leave the federation without losing its own data or model.
+
+Keeping data local does not by itself guarantee confidentiality. Training data can under certain conditions be reconstructed from shared gradients, which has been demonstrated for image models~\cite{geiping2020inverting}. Model inversion and membership inference attacks can likewise derive information about the training data from a shared model~\cite{martinezbeltran2023decentralized}. Known safeguards are to exchange model weights instead of gradients and to apply differential privacy, secure multiparty computation, homomorphic encryption, or trusted execution environments~\cite{martinezbeltran2023decentralized}, which are discussed in Section~\ref{arch:subsec:attacks}. The system therefore has to treat model parameters as sensitive information.
 
 \subsection{Communication and Interoperability}\label{arch:subsec:communication}
-- Peer discovery 
-- Communication between participating nodes 
-- Communication across plant or organizational boundaries 
-- Communication overhead 
+
+Without a central server, the peers need a way to find each other, to establish connections, and to agree on when and what to exchange. In a stable federation this can be a configured list of participants, whereas a changing federation requires a peer discovery mechanism~\cite{martinezbeltran2023decentralized}. The communication also has to work across plant and company boundaries. The communication overhead, determined by the model size, the number of neighbors, and the frequency of the exchange, has to remain acceptable for the available infrastructure.
+
+Interoperability is equally necessary, because peers can only average their models if these share the same inputs and the same structure. The participants therefore have to agree on the physical variables and their units, which the PA-DIM specification describes in a standardized way~\cite{opc30081_padim}, as well as on the input window, the model architecture, and the exchange format.
 
 \subsection{Cybersecurity and Trust}\label{arch:subsec:security}
-- Trust without a central aggregation authority  
-- Authentication of participating peers 
-- Protection of model updates 
+
+Trust must be established without a central aggregation authority. Each peer has to authenticate the peers it communicates with, and model updates have to be protected against reading and manipulation during transmission. Moreover, the training data and training process of a neighbor are not visible, so that a peer cannot verify how a received update was produced~\cite{martinezbeltran2023decentralized}. This thesis therefore proposes that each peer checks an aggregated model on its own validation data before using it.
 
 \subsection{Scalability and Maintainability}\label{arch:subsec:scalability}
-- Different data volumes 
-- Different sensor types 
+
+The architecture has to scale in several respects. A growing number of participants increases the communication effort, and each participant contributes its own, differently sized data set. At the same time, the variety of sensor types, vendors, and process media grows, so that the aggregation must neither be dominated by the largest participant without intention nor assume identically distributed data. For maintainability, new participants should be able to join and existing ones to leave without restarting the federation.
 
 \section{Reference DFL Architecture}\label{arch:sec:reference}
 
+The requirements above lead to a reference architecture in which every participant operates an identical learning node, and the nodes are connected in a peer-to-peer network. Figure~\ref{arch:fig:reference} shows the architecture for three participants.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[>=stealth,
+		box/.style={draw, rounded corners, text width=3.1cm, minimum height=0.95cm, align=center, font=\small}]
+		\foreach \x/\name in {0/A, 4.9/B, 9.8/C}{
+			\draw[dashed] (\x-2.0,-0.8) rectangle (\x+2.0,6.0);
+			\node[font=\small] at (\x,-1.15) {Plant or site \name};
+			\node[box] at (\x,0) {Sensor data};
+			\node[box] at (\x,1.3) {Local preprocessing};
+			\node[box] at (\x,2.6) {Local training};
+			\node[box] at (\x,3.9) {Aggregation};
+			\node[box] at (\x,5.2) {Anomaly detection and maintenance support};
+			\draw[->] (\x,0.48) -- (\x,0.82);
+			\draw[->] (\x,1.78) -- (\x,2.12);
+			\draw[<->] (\x,3.08) -- (\x,3.42);
+			\draw[->] (\x,4.38) -- (\x,4.72);
+		}
+		\draw[<->, thick] (1.72,3.9) -- (3.18,3.9);
+		\draw[<->, thick] (6.62,3.9) -- (8.08,3.9);
+		\draw[<->, thick] (-1.72,3.9) -- (-2.3,3.9) -- (-2.3,6.5) -- (12.1,6.5) -- (12.1,3.9) -- (11.52,3.9);
+		\node[font=\small] at (4.9,6.8) {Exchange of model parameters only};
+	\end{tikzpicture}
+	\caption{Processing steps of a peer-to-peer DFL system with three participants. Raw data stay inside the boundary of each site. Own illustration, with the training, exchange, and aggregation steps following~\cite{martinezbeltran2023decentralized}.}\label{arch:fig:reference}
+\end{figure}
+
 \subsection{System Components}\label{arch:subsec:components}
 
+Each participant consists of five components. The field devices deliver process values and diagnostic variables. A data access component reads these variables from the automation system without interfering with control functions. A local data store holds the history of the measurements, on which the preprocessing operates. The learning peer trains the local model, communicates with other peers, and performs the aggregation. Finally, an anomaly detection and maintenance support component applies the current model to new data and passes the results to the users.
+
+Across the participants, the system needs only agreements rather than a central component. These comprise the model structure, the data semantics, the topology or discovery mechanism, and the communication schedule. A blockchain-based ledger of model updates may support these agreements~\cite{martinezbeltran2023decentralized}.
+
 \subsection{Node Responsibilities}\label{arch:subsec:nodes}
-- Each node should: 
-- Store private local data 
-- Fit its local scaler 
-- Train its local model 
-- Exchange model parameters 
-- Receive peer models 
-- Perform local aggregation 
-- Validate the updated model 
-- Store the resulting model and metrics
+
+The literature distinguishes four roles that a node can take in a DFL system~\cite{martinezbeltran2023decentralized}. A trainer trains a model on its local data set, sends the parameters to its neighbors, and takes the federated model back into local training. An aggregator collects the parameters of its neighbors, combines them, and returns the result. A proxy relays model parameters between nodes that cannot reach each other directly and thereby connects different nodes or partial networks. An idle node holds none of these roles and does not take part in the federation. One node can hold more than one role.
+
+In the reference architecture, every node acts as trainer and as aggregator for itself, so that all peers have the same responsibilities. A node stores its private data and fits its own scaling parameters on them, so that no statistics of the raw data have to be shared. It then trains its local model, sends the model parameters to its neighbors, receives those of its neighbors, and performs the local aggregation according to Equation~\eqref{arch:eq:consensus}. This thesis further proposes that the node validates the updated model on its own healthy data before using it and stores it together with the validation metrics. A rejection of models on this basis is part of the concept only and is not implemented in the proof of concept.
 
 \subsection{Peer-to-Peer Topologies}\label{arch:subsec:topologies}
-Explain with effect on communication overhead 
-- Fully connected 
-- Ring 
-- Directed graphs 
-- Cyclic  
+
+The topology defines which peers exchange parameters and can be described by a graph whose nodes are the participants and whose edges are the communication links. It affects convergence, communication cost, and robustness~\cite{martinezbeltran2023decentralized}. Yuan et al.\ distinguish line, bus, ring, mesh, star, tree, and hybrid topologies~\cite{yuan2024decentralized}. In a line, the model is passed from one participant to the next in sequence, whereas in a bus each participant sends its model to all participants that follow it in the order. A ring closes the line into a cycle. In a mesh, which in its complete form is called fully connected, all participants communicate with each other. In a star, all participants communicate only with one central participant, and in a tree each participant communicates only with its own central participant, which results in several levels. Hybrid topologies combine these forms. Figure~\ref{arch:fig:topologies} shows examples.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[>=stealth,
+		peer/.style={circle, draw, minimum size=5mm, inner sep=0pt}]
+		\foreach \s/\x in {a/0, b/4.8, c/9.6}{
+			\foreach \i/\ang in {1/90, 2/162, 3/234, 4/306, 5/18}{
+				\node[peer] (\s\i) at ({\x+1.4*cos(\ang)},{1.4*sin(\ang)}) {};
+			}
+		}
+		\foreach \i/\j in {1/2,1/3,1/4,1/5,2/3,2/4,2/5,3/4,3/5,4/5}{
+			\draw (a\i) -- (a\j);
+		}
+		\foreach \i/\j in {1/2,2/3,3/4,4/5,5/1}{
+			\draw (b\i) -- (b\j);
+			\draw[->] (c\i) -- (c\j);
+		}
+		\node[font=\small] at (0,-1.9) {(a) Fully connected};
+		\node[font=\small] at (4.8,-1.9) {(b) Ring};
+		\node[font=\small] at (9.6,-1.9) {(c) Directed ring};
+		% line
+		\foreach \i/\x in {1/-1.4, 2/-0.7, 3/0, 4/0.7, 5/1.4}{
+			\node[peer] (d\i) at (\x,-3.6) {};
+		}
+		\foreach \i/\j in {1/2,2/3,3/4,4/5}{
+			\draw (d\i) -- (d\j);
+		}
+		% star
+		\node[peer] (e0) at (4.8,-3.6) {};
+		\foreach \i/\ang in {1/45, 2/135, 3/225, 4/315}{
+			\node[peer] (e\i) at ({4.8+1.2*cos(\ang)},{-3.6+1.2*sin(\ang)}) {};
+			\draw (e0) -- (e\i);
+		}
+		% tree
+		\node[peer] (f1) at (9.6,-2.7) {};
+		\node[peer] (f2) at (8.8,-3.6) {};
+		\node[peer] (f3) at (10.4,-3.6) {};
+		\node[peer] (f4) at (8.3,-4.5) {};
+		\node[peer] (f5) at (9.3,-4.5) {};
+		\node[peer] (f6) at (9.9,-4.5) {};
+		\node[peer] (f7) at (10.9,-4.5) {};
+		\foreach \i/\j in {1/2,1/3,2/4,2/5,3/6,3/7}{
+			\draw (f\i) -- (f\j);
+		}
+		\node[font=\small] at (0,-5.3) {(d) Line};
+		\node[font=\small] at (4.8,-5.3) {(e) Star};
+		\node[font=\small] at (9.6,-5.3) {(f) Tree};
+	\end{tikzpicture}
+	\caption{Examples of peer-to-peer topologies.}\label{arch:fig:topologies}
+\end{figure}
+
+In a fully connected topology, every peer communicates with every other peer. Information from all participants is available after one exchange, and the federation continues to work if single links or nodes fail. The cost is that $N(N-1)$ model transfers are needed per round, which grows quadratically with the number of participants~\cite{martinezbeltran2023decentralized}. In a ring, each peer has only two neighbors, so that $2N$ transfers are needed per round and the load of a single peer is independent of the federation size. Information, however, needs several rounds to travel around the ring, and the failure of two links can split the network.
+
+In a directed graph, communication is possible in one direction only~\cite{martinezbeltran2023decentralized}. A directed ring reduces the number of transfers to $N$ per round. A ring is a cyclic graph, since information can return to its origin along its edges. In a directed federation, every peer must be reachable from every other peer along the edge directions, since otherwise the knowledge of some participants never reaches others. Beyond these regular structures, random, sparse, and clustered topologies limit the number of neighbors~\cite{martinezbeltran2023decentralized}. For a ring, Lian et al.\ show theoretically and in experiments on compute clusters that decentralized stochastic gradient descent requires much less communication on the busiest node than a centralized approach~\cite{lian2017can}.
 
 \subsection{Communication Schemes}\label{arch:subsec:sync}
-Synchronous vs asynchronous.
+
+The literature distinguishes synchronous, asynchronous, and semi-synchronous communication~\cite{martinezbeltran2023decentralized}. In synchronous communication, every peer completes its local training and waits for the parameters of all neighbors before it aggregates them. All aggregated models are then based on updates of the same round, which makes the behavior reproducible and easy to analyze. The drawback is that slow or idle participants determine the pace of the federation~\cite{martinezbeltran2023decentralized}.
+
+In asynchronous communication, peers send and aggregate whenever they are ready. This avoids waiting times and tolerates interrupted connections, but it causes higher communication costs, and averaging with outdated models can impair generalization~\cite{martinezbeltran2023decentralized}. Gossip-based schemes spread the parameters through exchanges with changing, often randomly selected neighbors~\cite{yuan2024decentralized}. Semi-synchronous schemes form a compromise, in which peers train until a defined synchronization point and may therefore perform different amounts of local work~\cite{martinezbeltran2023decentralized}. For plants with different hardware, networks, and production schedules, this thesis recommends such a compromise, combined with a limit on the age of accepted updates.
 
 \subsection{Model Lifecycle Management}\label{arch:subsec:lifecycle}
-Training, update exchange, aggregation/consensus, validation, and deployment  
+
+A model in a DFL system passes through a recurring lifecycle, whose core consists of local training, parameter exchange, and aggregation~\cite{martinezbeltran2023decentralized}. The participants first agree on a model structure and a common initialization. Each peer then trains the model on its local data, sends the parameters to its neighbors, and combines the received parameters with its own into a new local model. This cycle repeats until a stopping criterion is met, for example when the validation loss of the participants no longer improves.
+
+For the stages after training, this thesis proposes three further steps. In the validation step, each participant tests the final model on its own data and calibrates the decision threshold locally. In the deployment step, the model replaces the one in operation only if it meets the local acceptance criteria, and the previous version is retained. In the monitoring step, the anomaly scores and alarm rates are observed, and a rising rate of false alarms, a replaced sensor, or a changed process medium triggers retraining, which starts the cycle again.
 
 \subsection{Security Attacks and Countermeasures}\label{arch:subsec:attacks}
 
+Without a server, no single instance can inspect all updates. In poisoning and Byzantine attacks, a malicious participant sends manipulated or corrupted parameters in order to degrade the models of the other participants. In Sybil attacks, one attacker creates several false identities to gain influence, and in eclipse attacks, an attacker controls the connections of a peer and thereby isolates it. Free riders receive the models without contributing useful training, and inference attacks try to derive information about the training data from the exchanged parameters~\cite{martinezbeltran2023decentralized}. For condition monitoring, faulty but non-malicious updates deserve attention as well. A node that unknowingly trains on data of a degraded sensor could affect the other models in a similar way.
+
+Countermeasures act on different levels~\cite{martinezbeltran2023decentralized}. Authentication of peers and encrypted connections protect identity and transport. Differential privacy limits what can be inferred from an update, usually at the cost of model quality, whereas secure multiparty computation and homomorphic encryption protect the computation at the cost of additional effort. Adamek et al.\ use homomorphic encryption to hide model information from the central server in the federated training of approximate model predictive controllers~\cite{adamek2025privacy}. Robust aggregation rules such as the median, the trimmed mean, and Krum reduce the influence of faulty peers~\cite{martinezbeltran2023decentralized}, as does the variant Multi-Krum~\cite{yuan2024decentralized}. In addition, this thesis proposes the validation of aggregated models on local data as a further safeguard. Trusted execution environments and blockchain-based ledgers can further support integrity and traceability. In a federation of companies, these technical measures have to be complemented by contractual rules on admission, liability, and the use of the resulting models.
+
 \section{Conceptual Architecture for the Chemical Process Industry}\label{arch:sec:process}
+
+This section places the reference architecture into the automation landscape of a chemical plant. It describes how such a system could be set up, assuming that the required infrastructure and data access are available.
 
 \subsection{Topology and Communication}\label{arch:subsec:proc_topology}
 
+A federation in the chemical industry connects organizations with few participants, each with comparatively large data sets, which corresponds to the cross-silo setting~\cite{martinezbeltran2023decentralized}. This thesis suggests a hybrid arrangement for this setting. Within one company, the models of several plants are combined by centralized federated learning, since a company can trust its own server. Between companies, where no party is trusted by all, the company models are then exchanged peer-to-peer. For a small number of companies, a fully connected topology is feasible, while a growing federation would benefit from a sparse topology with peer discovery and semi-synchronous exchange.
+
 \subsection{Automation and Control Systems}\label{arch:subsec:dcs}
-- DCS/PLC environments; NOA second channel; sensor data acquisition;
-- separation between control functions and ML monitoring.
+
+Process plants are controlled by distributed control systems (DCS) and programmable logic controllers (PLC), which run the process continuously and must not be disturbed by a learning system. The NAMUR Open Architecture (NOA) provides a suitable concept for this purpose, as it adds a second channel through which monitoring and optimization applications obtain data from the field, while the core process control remains unaffected~\cite{namur_ne175}. % TODO: verify against NE 175
+Diagnostic variables of smart sensors, which are often not used by the controller, can be acquired through this channel, for example via HART multiplexers and a gateway.
+
+The separation also applies to functional safety. The anomaly detection described here is a condition monitoring function that informs maintenance. It is not part of a safety instrumented function and triggers no automatic action on the process. Its results can, however, support operational risk management by drawing attention to measurements whose reliability may no longer be reliable. Using learned models within safety functions would require qualification procedures that are outside the scope of this thesis.
 
 \subsection{OPC UA and Industrial Data Access}\label{arch:subsec:opcua}
-- Access to sensor diagnostic data 
-- Local extraction of relevant variables 
+
+OPC Unified Architecture (OPC~UA) provides platform-independent and secure access to data of devices from different vendors. The companion specification for process automation devices (PA-DIM) defines how common instrument parameters are described independently of the fieldbus protocol and with standardized semantic identifiers~\cite{opc30081_padim}. This addresses the interoperability requirement at the data level, because a diagnostic variable then has the same meaning at every participant. Where devices or systems do not yet provide PA-DIM, a mapping from the vendor-specific names to the common model is required.
+
+At each site, an OPC~UA client reads only the variables required by the model and writes them to the local data store. The Read service of OPC~UA returns each value together with a status code and timestamps~\cite{opc10000_4}. Quality checks, the selection of healthy operating periods, and the scaling are performed there.
 
 \subsection{MES and Condition-Monitoring Systems}\label{arch:subsec:mes}
-- Transfer of anomaly indicators 
-- Maintenance decision support 
-- Integration of model results into existing monitoring workflows 
 
-\subsection{NAMUR-Related Concepts}\label{arch:subsec:namur}
-Data-space principles 
-Interoperability 
-Data ownership 
-Vendor-neutral information exchange 
+The results of the learning system are of practical value only if they reach the maintenance personnel. The anomaly detection component therefore transfers an anomaly score, a status flag, and the time and sensor concerned to the existing condition monitoring system, asset management system, or manufacturing execution system (MES). There the indicators can be combined with the maintenance history, so that a persistent anomaly leads to a recommendation to inspect, clean, or recalibrate a sensor. Safety-relevant decisions remain with the maintenance personnel (human in the loop). Feedback from these personnel is valuable in the other direction as well, since confirmed faults and false alarms provide the labels that are needed to evaluate and recalibrate the models.
+
+\subsection{Alignment with NAMUR Principles}\label{arch:subsec:namur}
+
+Several principles discussed in the NAMUR context support a cross-company federation. Industrial data spaces aim at sharing data while each provider retains control over its use, and the asset administration shell offers a standardized digital description of an asset. % TODO: citations for data spaces and AAS (IEC 63278)
+Applied to DFL, the asset administration shell could describe the sensor type, medium, and operating range of a node, which would help to decide which peers are comparable enough to learn from each other. Data space mechanisms could handle identities, usage rules, and the admission of participants. Interoperability and vendor-neutral information exchange are provided by OPC~UA and PA-DIM, and data ownership is preserved because raw data are never exchanged. How these concepts should be extended to cover the exchange of model parameters is, to the best of the author's knowledge, not yet standardized. Standardization of DFL is also named as an open challenge in the literature~\cite{martinezbeltran2023decentralized}.
 
 \section{Mapping the Architecture to the pH-Sensor Proof of Concept}\label{arch:sec:mapping}
 
+The proof of concept implements the learning part of the architecture for pH sensors. In the conceptual architecture, the participants are plants or sites, whereas in the proof of concept each sensor stands in for one site. Table~\ref{arch:tab:mapping} relates the conceptual components to their implementation. The data are described in Chapter~\ref{data}, and the methods in Chapter~\ref{method}.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Mapping of the conceptual architecture components to the proof of concept.}\label{arch:tab:mapping}
+	\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X}
+		\toprule
+		Conceptual component & Proof-of-concept implementation \\
+		\midrule
+		Industrial node & One pH sensor with its data \\
+		Local data store & Node-specific data set of recorded sensor diagnostics \\
+		Local preprocessing & Chronological data split and node-specific standardization \\
+		Local model & Variational autoencoder with long short-term memory layers \\
+		Peer communication & Synchronous, fully connected exchange based on FedML \\
+		Aggregation & Averaging with a topology-based mixing matrix and equal weights \\
+		Model validation & Healthy validation data and separate fault test data \\
+		Fault detection & Threshold on the reconstruction error, calibrated per node \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Three simplifications distinguish the implementation from the conceptual architecture. First, all peers run on a single computer, and the exchange of parameters takes place in memory, so that network latency, outages, and differences in hardware do not occur. The implementation is based on the decentralized simulation components of FedML~\cite{he2020fedml}. Second, the data are read from CSV files instead of being acquired through OPC~UA. Third, the stopping criterion and the selection of the final model are evaluated by the common training script, which has access to the validation losses of all nodes. In a distributed deployment, the peers would have to exchange these scalar values or stop according to local criteria.
+
+With a fully connected topology and equal weights, every entry of the mixing matrix equals $1/N$. All peers then obtain the same model after each aggregation, which is mathematically the same average that a central server with uniform weights would compute. The difference to CFL lies in this setting in the architecture, namely in where the aggregation takes place and whom the participants have to trust, rather than in the aggregation result. Differences between the DFL and CFL results therefore have to be attributed to the weighting and the training schedule, which are specified in Chapter~\ref{method}.
+
 \section{Architectural Boundaries}\label{arch:sec:boundaries}
-state what the conceptual architecture covers and what the implementation does not cover. 
-Included 
-Local data processing 
-Local model training 
-Peer-to-peer model exchange 
-Synchronous communication 
-Decentralized aggregation 
-Model validation 
-Anomaly detection 
-Outside the implementation scope 
-Differential privacy, Secure aggregation, Homomorphic encryption, Blockchain, Malicious clients, Byzantine-robust aggregation 
-Production deployment 
-Physical multi-site deployment
+
+The conceptual architecture covers the complete path from the field device to the maintenance decision, including the integration into automation systems, the communication between organizations, and security mechanisms. The proof of concept covers a part of it, namely local data processing, local model training, synchronous peer-to-peer model exchange, decentralized aggregation, model validation, and anomaly detection. The results of Chapter~\ref{results} are valid for this part only.
+
+Differential privacy, secure aggregation, homomorphic encryption, blockchain-based coordination, the treatment of malicious participants, and Byzantine-robust aggregation are described conceptually but are not implemented. The same applies to production deployment, to a physically distributed multi-site installation, to asynchronous communication, and to the connection to DCS, OPC~UA, or MES. Statements about these aspects are therefore design considerations that remain to be verified in practice.

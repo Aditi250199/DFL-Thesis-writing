@@ -1,14 +1,138 @@
 \chapter{Methodology: Local VAE and Decentralized Federated Learning}\label{method}
 
+This chapter describes how anomaly detection models are built and compared in the proof of concept. Three learning settings are considered. In the local setting, each sensor node trains its own model, in the decentralized setting the nodes combine their models peer-to-peer, and in the centralized setting a server combines them. All three use the same data processing, the same model architecture, and the same anomaly detection rule, which are therefore described first.
+
 \section{Processing Pipeline}\label{method:sec:pipeline}
-% Extraction, quality assessment, segregation, chronological 70/15/15 split,
-% node-specific StandardScaler fitted on healthy training data only.
+
+The pipeline consists of the extraction of the raw data, the assessment of their quality, the segregation into healthy and fault periods, and the preprocessing for model training. Figure~\ref{method:fig:pipeline} gives an overview. The first three stages depend on the data sources and are described in Chapter~\ref{data}. Every stage is carried out separately for each node, so that no data of one node enter the processing of another.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[>=stealth,
+		box/.style={draw, rounded corners, text width=2.6cm, minimum height=1.1cm, align=center, font=\small}]
+		\node[box] (a) at (0,0) {Raw data extraction};
+		\node[box] (b) at (3.6,0) {Quality assessment};
+		\node[box] (c) at (7.2,0) {Segregation};
+		\node[box] (d) at (10.8,0) {Chronological split};
+		\node[box] (e) at (10.8,-1.9) {Local standardization};
+		\node[box] (f) at (7.2,-1.9) {Sequence windows};
+		\node[box] (g) at (3.6,-1.9) {Model training};
+		\node[box] (h) at (0,-1.9) {Anomaly detection};
+		\foreach \i/\j in {a/b, b/c, c/d, d/e, e/f, f/g, g/h}{
+			\draw[->] (\i) -- (\j);
+		}
+	\end{tikzpicture}
+	\caption{Processing pipeline of one node, from the raw sensor data to anomaly detection.}\label{method:fig:pipeline}
+\end{figure}
+
+The healthy data of each node are divided in chronological order into a training part with 70\,\%, a validation part with 15\,\%, and a test part with 15\,\% of the observations. No observations are shuffled between these parts, so that the validation and test data lie later in time than the training data. The training data are used to fit the model, the validation data to monitor the training and to set the decision threshold, and the test data to measure false alarms on healthy operation. Fault data are used for evaluation only.
+
+Each attribute $j$ is standardized with the mean $\mu_{i,j}$ and the standard deviation $\sigma_{i,j}$ of the healthy training data of node $i$,
+\begin{equation}\label{method:eq:scaling}
+	x_{t,j} = \frac{r_{t,j} - \mu_{i,j}}{\sigma_{i,j}},
+\end{equation}
+where $r_{t,j}$ is the recorded value at time $t$. The same parameters are applied to the validation, test, and fault data of this node. The scaling parameters are never exchanged between nodes.
+
+The model processes sequences instead of single observations. A window $\mX_t = (\vx_{t-L+1}, \dots, \vx_t)$ contains $L$ consecutive standardized observations $\vx_t \in \R^{d}$ of the $d = 6$ sensor attributes. Consecutive windows are shifted by one observation. The windows are built after the split and only from observations that follow each other at the sampling interval of one minute, with a tolerance of \SI{1.5}{\second}. A window therefore never spans a gap in the recording or the boundary between two parts of the split.
 
 \section{Local Model Methodology}\label{method:sec:local}
-% LSTM-VAE; independent training per node; anomaly score and percentile threshold.
+
+The local setting serves as the baseline. Each node trains its model on its own data only, without any communication.
+
+\subsection{LSTM Variational Autoencoder}\label{method:subsec:model}
+
+The model is a variational autoencoder (VAE) whose encoder and decoder consist of long short-term memory (LSTM) layers. Such a combination has been used for anomaly detection in multivariate time series, including federated settings~\cite{huong2021federated, correia2024tevae}. The encoder passes a window through two unidirectional LSTM layers with 16 and 8 hidden units. Two linear layers map the final hidden state to the mean $\vmu$ and the logarithmic variance $\log \bm{\sigma}^2$ of a latent variable $\vz$ with three dimensions.
+
+During training, the latent variable is sampled with the reparameterization
+\begin{equation}\label{method:eq:reparam}
+	\vz = \vmu + \bm{\sigma} \odot \vepsilon, \qquad \vepsilon \sim \mathcal{N}(\bm{0}, \bm{I}),
+\end{equation}
+which allows the gradient to pass through the sampling step~\cite{correia2024tevae}. The decoder repeats $\vz$ for each of the $L$ time steps and processes the resulting sequence with two LSTM layers with 8 and 16 hidden units, followed by a linear layer that returns the reconstruction $\hat{\mX}_t$. For validation and anomaly detection, the sampling is omitted and $\vz = \vmu$ is used, so that the output for a given window is deterministic. The model has 4604 trainable parameters.
+
+\subsection{Training}\label{method:subsec:training}
+
+The loss of one window combines the reconstruction error with the Kullback--Leibler divergence between the latent distribution and a standard normal prior,
+\begin{equation}\label{method:eq:loss}
+	\Ls = \frac{1}{Ld} \lVert \mX_t - \hat{\mX}_t \rVert_F^2 + \frac{\beta}{2 d_z} \sum_{m=1}^{d_z} \left( \mu_m^2 + \sigma_m^2 - \log \sigma_m^2 - 1 \right),
+\end{equation}
+where $d_z = 3$ is the latent dimension and $\beta$ weights the regularization. The loss is averaged over the windows of a batch. In the local setting, the parameters are optimized with Adam in shuffled batches of complete windows, while the order of the observations within a window is preserved. Training stops after a maximum number of epochs, or earlier if the validation loss has not improved for ten epochs. The parameters with the lowest validation loss are kept.
+
+\subsection{Anomaly Scoring and Threshold Calibration}\label{method:subsec:scoring}
+
+The anomaly score of time $t$ is the mean squared reconstruction error of the last observation of the window that ends at $t$,
+\begin{equation}\label{method:eq:score}
+	s_t = \frac{1}{d} \lVert \vx_t - \hat{\vx}_t \rVert_2^2.
+\end{equation}
+Since the encoder is unidirectional, the score depends only on observations up to time $t$. The label of a window is that of its last observation.
+
+The threshold $\tau_i$ of node $i$ is a percentile of the scores on its healthy validation windows $\sD_i^{\mathrm{val}}$,
+\begin{equation}\label{method:eq:threshold}
+	\tau_i = P_{q_i} \left( \{ s_t : t \in \sD_i^{\mathrm{val}} \} \right),
+\end{equation}
+where $P_{q_i}$ denotes the percentile of order $q_i$. An observation is flagged as anomalous if $s_t > \tau_i$. The percentile order is specified per node in Chapter~\ref{exp}. Calibrating thresholds on local validation data is a common approach~\cite{laridi2024enhanced}. % TODO: state how q_i was chosen for each node
+The same rule is applied to the models of all three settings, so that each node obtains its own threshold for each model from its own validation data.
 
 \section{Decentralized Federated Learning Methodology}\label{method:sec:dfl}
-% FedML decentralized components; fully connected P2P topology; synchronous rounds;
-% local training, model exchange, local aggregation, model update; framework limitations.
+
+In the decentralized setting, the nodes start from identical model parameters and alternate between local training and an exchange of parameters.
+
+\subsection{Framework and Model Adaptation}\label{method:subsec:fedml}
+
+The implementation follows the structure of the decentralized simulation in the FedML library~\cite{he2020fedml}. It consists of a topology manager that holds the mixing matrix, one client object per node, and a routine that coordinates the communication rounds. The client was replaced by one for the LSTM-VAE with the loss in Equation~\eqref{method:eq:loss}. Each client owns its training and validation windows, a copy of the model, and a temporary copy that holds the locally updated parameters before the aggregation.
+
+\subsection{Topology and Aggregation Weights}\label{method:subsec:topology}
+
+The nodes form a fully connected, symmetric peer-to-peer network. The weight that node $i$ gives to the parameters of node $j$ is the entry $\emW_{i,j}$ of the mixing matrix in Equation~\eqref{arch:eq:consensus}. In the main experiments, equal weights $\emW_{i,j} = 1/N$ are used for $N$ nodes, including the node's own parameters. Two further rules are implemented, namely weights proportional to the number of training windows and a personalized rule, in which each node keeps a fixed share of its own parameters and distributes the remainder according to the number of training windows.
+
+\subsection{Communication Round}\label{method:subsec:round}
+
+Communication is synchronous. In round $k$, each node first performs $B$ mini-batch updates of plain stochastic gradient descent with learning rate $\eta$ on its own data. The resulting parameters $\vtheta_i^{(k+\frac{1}{2})}$ are sent to all other nodes only after every node has finished its local updates. Each node then computes its new parameters as the weighted sum of its own and the received parameters. The new model is evaluated on the local validation data. Algorithm~\ref{method:algo:dfl} summarizes the procedure. This alternation of local gradient steps and neighbor averaging follows the principle of decentralized stochastic gradient descent~\cite{lian2017can, jiang2017collaborative}.
+
+\begin{algorithm}[htbp]
+	\caption{Synchronous decentralized training of the LSTM-VAE.}\label{method:algo:dfl}
+	\begin{algorithmic}[1]
+		\STATE Initialize all nodes with the same parameters $\vtheta^{(1)}$
+		\FOR{round $k = 1, \dots, K$}
+		\FOR{each node $i$}
+		\STATE Perform $B$ local mini-batch updates to obtain $\vtheta_i^{(k+\frac{1}{2})}$
+		\ENDFOR
+		\STATE Exchange $\vtheta_i^{(k+\frac{1}{2})}$ between all nodes
+		\FOR{each node $i$}
+		\STATE Aggregate $\vtheta_i^{(k+1)} = \sum_{j} \emW_{i,j} \vtheta_j^{(k+\frac{1}{2})}$
+		\STATE Compute the validation loss $v_i^{(k)}$ on local data
+		\ENDFOR
+		\STATE Update the best round and check the stopping criterion
+		\ENDFOR
+		\STATE Restore the parameters of the best round
+	\end{algorithmic}
+\end{algorithm}
+
+\subsection{Stopping and Model Selection}\label{method:subsec:stopping}
+
+The validation losses of the nodes differ in magnitude. For the comparison, each loss is therefore divided by the loss of the same node in the first round, $\tilde{v}_i^{(k)} = v_i^{(k)} / v_i^{(1)}$. The restored model is that of the round with the lowest worst-case value $\max_i \tilde{v}_i^{(k)}$, which favors a model that is acceptable for every node over one that is good only on average. Training may end before the maximum number of rounds $K$. This happens once a minimum number of rounds has passed and the validation loss of every node has not improved by a minimum margin for a given number of rounds. The numerical values are listed in Chapter~\ref{exp}.
+
+\subsection{Framework Limitations}\label{method:subsec:limitations}
+
+The implementation supports only symmetric, fully connected topologies, so that sparse and directed topologies are not evaluated. All nodes run sequentially in one process on one computer, and the exchange copies parameters in memory. Network latency, lost connections, and asynchronous behavior are therefore not represented. The model selection and the stopping criterion use the validation losses of all nodes, which a distributed system would have to exchange.
 
 \section{Centralized Federated Learning Methodology}\label{method:sec:cfl}
+
+The centralized setting is implemented with the Flower framework and uses federated averaging~\cite{mcmahan2017communication}. In every round, the server sends the global model to all nodes. Each node performs $B$ mini-batch updates with Adam, whose internal state is initialized anew in each round, and returns its parameters together with its number of training windows. The server forms the weighted average in Equation~\eqref{arch:eq:fedavg}, with $n_i$ being the number of healthy training windows of node $i$. The global model is also evaluated on the validation data of every node. Training runs for a fixed number of rounds, and the global model of the last round is used for evaluation.
+
+Table~\ref{method:tab:settings} compares the three settings. Apart from the place of aggregation, the two federated settings differ in the optimizer, in the aggregation weights, and in the selection of the final model. Differences between their results can therefore not be attributed to the decentralization alone.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Differences between the three learning settings.}\label{method:tab:settings}
+	\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+		\toprule
+		Property & Local & DFL & CFL \\
+		\midrule
+		Exchange & None & Peer-to-peer & Via server \\
+		Optimizer & Adam & Stochastic gradient descent & Adam, reset each round \\
+		Aggregation weights & Not applicable & Equal & Number of training windows \\
+		Final model & Best validation epoch & Best worst-node validation round & Last round \\
+		Threshold & Per node & Per node & Per node \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
